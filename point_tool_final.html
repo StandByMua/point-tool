@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="点位导航">
+<title>点位测距与导航工具</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--line:#d9e0e8;--text:#1f2933;--muted:#6b7785;--field:#fbfcfd;--fb:#cfd8e3;--hover:#f2f6fa;--acc:#1565c0;--accD:#0e4d99;--onacc:#fff;--warn:#e65100;--bad:#d32f2f;--seg:#f7f9fb;--act:#e3f0ff;--halo:#fff;--danger:#c62828;--pl:45%;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161b;--panel:#1a2027;--line:#2b343d;--text:#e6ebf0;--muted:#98a4b1;--field:#12171c;--fb:#36414c;--hover:#242d37;--acc:#64b5f6;--accD:#42a5f5;--onacc:#0b1b2b;--warn:#ffa040;--bad:#ff6b6b;--seg:#202830;--act:#1b3550;--halo:#1a2027;--danger:#ff8a80;--pl:62%;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161b;--panel:#1a2027;--line:#2b343d;--text:#e6ebf0;--muted:#98a4b1;--field:#12171c;--fb:#36414c;--hover:#242d37;--acc:#64b5f6;--accD:#42a5f5;--onacc:#0b1b2b;--warn:#ffa040;--bad:#ff6b6b;--seg:#202830;--act:#1b3550;--halo:#1a2027;--danger:#ff8a80;--pl:62%;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+@supports (height:100dvh){html,body{height:100dvh}}
+:root{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{font:14px/1.45 "Microsoft YaHei",-apple-system,"PingFang SC",Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:12px;padding:9px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0;white-space:nowrap}
+header .hint{font-size:12px;color:var(--muted);flex:1}
+button,.btn{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--fb);background:var(--panel);color:var(--text);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:hover,.btn:hover{background:var(--hover)}
+.primary{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.primary:hover{background:var(--accD)}
+.danger{color:var(--danger)}
+.small{padding:2px 8px;font-size:12px}
+input[type=text],input[type=search],input[type=number],select,textarea{font:inherit;font-size:13px;color:var(--text);background:var(--field);border:1px solid var(--fb);border-radius:6px;padding:5px 8px}
+#panelToggle{display:none}
+
+.app{flex:1;display:flex;min-height:0}
+.panel{width:400px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow-y:auto}
+.panel>section{padding:11px 14px;border-bottom:1px solid var(--bg);flex:none}
+.panel>section.grow{flex:1 0 180px;display:flex;flex-direction:column;min-height:0}
+.sec-title{font-weight:700;font-size:13px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sec-title .muted{font-weight:400}
+.muted{color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+details{margin-top:8px}
+summary{cursor:pointer;font-size:13px;color:var(--muted);padding:3px 0}
+details[open]>summary{margin-bottom:6px}
+textarea{width:100%;height:96px;resize:vertical;font-family:Consolas,"Courier New",monospace;font-size:12px;line-height:1.55}
+.hintline{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+
+.drop{border:2px dashed var(--fb);border-radius:10px;padding:14px 10px;text-align:center;color:var(--muted);cursor:pointer;font-size:13px}
+.drop b{color:var(--acc)}
+.drop.over{border-color:var(--acc);background:var(--act)}
+.file-list{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:190px;overflow:auto}
+.file-item{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;background:var(--seg);border:1px solid transparent;font-size:13px}
+.file-item.cur{border-color:var(--acc);background:var(--act)}
+.file-item .fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.file-item .cnt{color:var(--muted);font-size:12px;white-space:nowrap}
+.tag{color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px}
+.file-item input{margin:0;width:18px;height:18px}
+.file-item .del{padding:0 8px;font-size:16px;line-height:1.5;border:none;background:none;color:var(--danger)}
+
+#ptFilter{width:100%;margin-bottom:6px}
+.pt-list{display:flex;flex-direction:column;gap:3px;overflow:auto;flex:1;min-height:60px}
+.pt-item{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:13px;cursor:pointer}
+.pt-item:hover{background:var(--hover)}
+.pt-item .name{font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-item .coords{color:var(--muted);font-size:11px;font-family:Consolas,monospace;white-space:nowrap}
+.nav-btn{padding:2px 8px;font-size:15px;line-height:1.4}
+.seg-list{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
+.seg-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;background:var(--seg);border-radius:6px;font-size:13px}
+.seg-item .nm{flex:1;min-width:0;display:flex;flex-direction:column}
+.seg-item small{color:var(--muted);font-size:11px}
+.seg-item .len{color:var(--warn);font-weight:700;font-family:Consolas,monospace;white-space:nowrap}
+.seg-item button{padding:1px 8px;font-size:14px;line-height:1.4}
+.summary{font-size:13px;line-height:1.8;margin-top:8px}
+.summary b{color:var(--acc)}
+.empty{color:var(--muted);font-size:12px;padding:6px 0}
+.chk{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:400;color:var(--muted)}
+
+.canvas-wrap{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--panel)}
+#stage{flex:1;position:relative;min-height:0}
+svg{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;background:var(--panel)}
+#mapTools{position:absolute;top:8px;right:8px;display:flex;gap:6px}
+#mapTools button{background:var(--panel);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.status-bar{display:flex;align-items:center;gap:8px;padding:5px 12px;background:var(--bg);border-top:1px solid var(--line);font-size:12px;color:var(--muted);min-height:36px}
+.status-bar #statusText{flex:1}
+.status-bar.active #statusText{color:var(--acc);font-weight:600}
+.seg{stroke:var(--warn);stroke-linecap:round}
+.pv{stroke:var(--acc);opacity:.6;pointer-events:none}
+.dot{stroke:var(--panel)}
+.dot.on{fill:var(--acc)}
+.ring{fill:none;stroke:var(--acc);opacity:.35}
+.pulse{fill:none;stroke:var(--acc);transform-box:fill-box;transform-origin:center;animation:pl .9s ease-out;pointer-events:none}
+@keyframes pl{from{transform:scale(.5);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.lbl{fill:var(--text);font-weight:600;paint-order:stroke;stroke:var(--halo);stroke-linejoin:round;pointer-events:none}
+.lbl.on{fill:var(--acc)}
+.ml{fill:var(--warn);font-weight:700;text-anchor:middle;paint-order:stroke;stroke:var(--halo);stroke-linejoin:round;pointer-events:none}
+.ml.az{fill:var(--acc)}
+
+.nav-card{position:absolute;left:12px;bottom:12px;width:340px;max-width:calc(100% - 24px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.nav-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nav-head b{color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-head button{border:none;background:none;font-size:20px;padding:0 6px;line-height:1}
+.nav-grid{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;font-size:12px;align-items:center}
+.nav-grid span{color:var(--muted)}
+.nav-grid code{background:var(--seg);border-radius:4px;padding:2px 6px;font-size:12px;user-select:all;-webkit-user-select:all}
+.nav-warn{color:var(--danger);font-size:12px;font-weight:600;margin:6px 0}
+.nav-actions{display:flex;gap:8px;flex-wrap:wrap}
+.nav-actions .btn,.nav-actions button{flex:1 1 auto}
+.nav-note{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5}
+
+@media (max-width:760px){
+  header{padding:8px 12px;gap:8px}
+  header h1{font-size:15px}
+  header .hint{display:none}
+  #panelToggle{display:inline-flex;margin-left:auto}
+  .app{flex-direction:column}
+  .panel{width:100%;height:46%;border-right:none;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
+  .app.collapsed .panel{display:none}
+  .pc-only{display:none}
+  input,select,textarea{font-size:16px!important}
+  button,.btn{min-height:36px}
+  .nav-btn,.file-item .del{padding:4px 10px}
+  .nav-card{left:8px;right:8px;bottom:8px;width:auto;max-width:none}
+  .nav-note{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>点位测距与导航</h1>
+  <span class="hint">批量上传 .dat · 点两个点连线测距 · 点位旁 🧭 一键导航 · 滚轮/双指缩放 · 拖拽平移</span>
+  <button id="panelToggle">收起面板</button>
+</header>
+
+<div class="app" id="app">
+  <aside class="panel">
+    <section>
+      <div class="sec-title">数据文件
+        <span><button class="small" id="showAllBtn">全部显示</button> <button class="small" id="onlyCurBtn">仅显示当前</button> <button class="small danger" id="clearAllBtn">清空</button></span>
+      </div>
+      <div class="drop" id="drop"><span class="pc-only">拖拽 .dat 文件到这里，或 </span><b>点击选择文件</b>（可多选）</div>
+      <input type="file" id="fileInput" multiple hidden>
+      <div class="row"><span class="muted">坐标列顺序</span>
+        <select id="order"><option value="enz">E, N, Z（东、北、高）</option><option value="nez">N, E, Z（北X、东Y、高）</option></select>
+      </div>
+      <div class="file-list" id="fileList"></div>
+      <details>
+        <summary>手动粘贴坐标</summary>
+        <textarea id="dataInput" placeholder="每行一个点，逗号/空格/制表符分隔，从右往左取 高程、坐标、坐标&#10;例：厌氧池点1,,406465.216,3244875.290,561.690"></textarea>
+        <div class="row"><button class="primary" id="pasteBtn">添加为“手动输入”</button><button id="sampleBtn">填入示例</button></div>
+      </details>
+      <details>
+        <summary>坐标系设置（导航用）</summary>
+        <div class="row" style="margin-top:0"><span class="muted">椭球</span>
+          <select id="ell"><option value="cgcs2000">CGCS2000（默认）</option><option value="wgs84">WGS84</option><option value="xian80">西安80</option><option value="bj54">北京54</option></select>
+          <span class="muted">中央经线</span><input type="number" id="cm" step="1" style="width:76px"><span class="muted">°E</span>
+        </div>
+        <div class="hintline">桑植县默认 CGCS2000、中央经线 111°（3 度带第 37 带）。坐标东值带带号时（如 37406465）会自动识别。西安80/北京54 只换了椭球、没做基准平移，位置可能差几十米到上百米，建议用 CGCS2000。</div>
+      </details>
+    </section>
+
+    <section class="grow">
+      <div class="sec-title"><span id="ptTitle">点位</span><span class="muted" id="ptCount"></span></div>
+      <input type="search" id="ptFilter" placeholder="在当前文件中搜索点名">
+      <div class="pt-list" id="pointList"></div>
+    </section>
+
+    <section>
+      <div class="sec-title"><span>连线 <span class="muted">平距</span></span>
+        <span><label class="chk"><input type="checkbox" id="showAz"> 方位角</label> <button class="small" id="autoBtn">自动闭合</button> <button class="small danger" id="clearSegBtn">清空连线</button></span>
+      </div>
+      <div class="seg-list" id="segList"></div>
+      <div class="summary" id="summary"></div>
+      <div class="row"><button id="copyBtn">复制结果</button></div>
+    </section>
+  </aside>
+
+  <main class="canvas-wrap">
+    <div id="stage">
+      <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="mapTools"><button id="fitBtn">⤢ 适应视图</button></div>
+      <div class="nav-card" id="navCard" hidden>
+        <div class="nav-head"><b id="navName"></b><button id="navClose" aria-label="关闭">×</button></div>
+        <div class="nav-grid"><span>WGS84</span><code id="navWgs"></code><span>GCJ-02</span><code id="navGcj"></code></div>
+        <div class="nav-warn" id="navWarn" hidden></div>
+        <div class="nav-actions">
+          <a class="btn primary" id="navApple" target="_blank" rel="noopener">苹果地图导航</a>
+          <a class="btn primary" id="navAmap" target="_blank" rel="noopener">高德地图导航</a>
+          <button id="navCopy">复制坐标</button>
+        </div>
+        <div class="nav-note">导航用的是 GCJ-02 坐标，适用于手机在中国大陆时使用苹果地图、高德。起点自动取你当前位置。位置明显偏移时，请检查“坐标系设置”和列顺序。</div>
+      </div>
+    </div>
+    <div class="status-bar" id="statusBar">
+      <span id="statusText"></span>
+      <button class="small primary" id="statusNav" hidden>🧭 导航</button>
+      <button class="small" id="statusCancel" hidden>取消</button>
+    </div>
+  </main>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id), svg=$('canvas');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isNum=s=>/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s);
+const clampS=s=>Math.min(Math.max(s,1e-4),1e4);
+const PI=Math.PI;
+
+/* ================= 状态 ================= */
+let files=[],pts=[],segs=[],sel=null,hover=null,note='',cur=null,uid=0,pulse=-1;
+let ORG={e:0,n:0},V={cx:0,cy:0,s:1},adjusted=false,raf=0,anim=0,g=null,pinch=null,rz=0;
+let dupNames=new Set(),visFiles=0,navIdx=null,focus=null;   // focus：当前聚焦的文件（窗口变化时保持聚焦）
+const ptrs=new Map();
+const S={order:'enz',ell:'cgcs2000',cm:111,az:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem('pointTool')||'{}'))}catch(e){}
+const saveS=()=>{try{localStorage.setItem('pointTool',JSON.stringify(S))}catch(e){}};
+
+const SAMPLE=`厌氧池点1,,406465.216,3244875.290,561.690
+厌氧池点2,,406454.315,3244886.796,561.675
+厌氧池点3,,406469.654,3244901.092,561.722
+厌氧池点4,,406480.599,3244889.664,561.684
+厌氧池隔断内角点1,,406473.704,3244883.550,561.656
+厌氧池隔断内角点2,,406473.433,3244883.301,561.658`;
+
+/* ================= 计算 ================= */
+const dist=(i,j)=>Math.hypot(pts[i].e-pts[j].e,pts[i].n-pts[j].n);          // 平距，用原始坐标
+function azimuth(i,j){let a=Math.atan2(pts[j].e-pts[i].e,pts[j].n-pts[i].n)*180/PI;return a<0?a+360:a}
+function dms(a){let d=Math.floor(a),m=Math.floor((a-d)*60),s=Math.round(((a-d)*60-m)*60);if(s===60){s=0;m++}if(m===60){m=0;d++}if(d>=360)d=0;return `${d}°${String(m).padStart(2,'0')}′${String(s).padStart(2,'0')}″`}
+const label=p=>(visFiles>1&&dupNames.has(p.name))?`F${p.file.id}·${p.name}`:p.name;
+
+/* 闭合图形面积（鞋带公式，用相对坐标避免大数精度损失），每个图形归属其第一个点所在文件 */
+function closedAreas(){
+  const adj={};
+  segs.forEach(q=>{(adj[q.a]=adj[q.a]||[]).push(q.b);(adj[q.b]=adj[q.b]||[]).push(q.a)});
+  const seen=new Set(),res=[];
+  Object.keys(adj).map(Number).forEach(n0=>{
+    if(seen.has(n0))return;
+    const comp=[],st=[n0];seen.add(n0);
+    while(st.length){const c=st.pop();comp.push(c);adj[c].forEach(m=>{if(!seen.has(m)){seen.add(m);st.push(m)}})}
+    if(comp.length<3||comp.some(c=>adj[c].length!==2))return;
+    let prev=-1,c=n0,A=0;
+    for(let k=0;k<comp.length;k++){
+      const nb=adj[c],nx=nb[0]!==prev?nb[0]:nb[1];
+      A+=pts[c].x*pts[nx].y-pts[nx].x*pts[c].y;prev=c;c=nx;
+    }
+    res.push({file:pts[n0].file,n:comp.length,area:Math.abs(A)/2});
+  });
+  return res;
+}
+function perFile(){            // 按文件汇总连线
+  const m=new Map();
+  segs.forEach(q=>{const f=pts[q.a].file;const o=m.get(f)||{f,n:0,len:0,ar:[],items:[]};o.n++;o.len+=dist(q.a,q.b);o.items.push(q);m.set(f,o)});
+  closedAreas().forEach(a=>{const o=m.get(a.file);if(o)o.ar.push(a)});
+  return [...m.values()];
+}
+
+/* ================= 坐标换算（高斯投影反算 → WGS84 → GCJ-02） ================= */
+const ELL={cgcs2000:{a:6378137,f:1/298.257222101},wgs84:{a:6378137,f:1/298.257223563},xian80:{a:6378140,f:1/298.257},bj54:{a:6378245,f:1/298.3}};
+function gaussInverse(E,N,L0,k){
+  const {a,f}=ELL[k],e2=f*(2-f),ep2=e2/(1-e2);
+  let y=E;const zone=Math.floor(E/1e6);
+  if(zone>0){y=E-zone*1e6;if(zone>=25&&zone<=45)L0=zone*3;else if(zone>=13&&zone<=23)L0=zone*6-3}
+  y-=500000;
+  const A0=1+3/4*e2+45/64*e2**2+175/256*e2**3+11025/16384*e2**4,
+        A2=3/4*e2+15/16*e2**2+525/512*e2**3+2205/2048*e2**4,
+        A4=15/64*e2**2+105/256*e2**3+2205/4096*e2**4,
+        A6=35/512*e2**3+315/2048*e2**4,
+        A8=315/16384*e2**4;
+  let B=N/(a*(1-e2)*A0);                                   // 底点纬度，牛顿迭代
+  for(let i=0;i<10;i++){
+    const X=a*(1-e2)*(A0*B-A2/2*Math.sin(2*B)+A4/4*Math.sin(4*B)-A6/6*Math.sin(6*B)+A8/8*Math.sin(8*B));
+    const dX=a*(1-e2)*(A0-A2*Math.cos(2*B)+A4*Math.cos(4*B)-A6*Math.cos(6*B)+A8*Math.cos(8*B));
+    const d=(N-X)/dX;B+=d;if(Math.abs(d)<1e-14)break;
+  }
+  const t=Math.tan(B),c=Math.cos(B),s2=Math.sin(B)**2,eta2=ep2*c*c;
+  const Nf=a/Math.sqrt(1-e2*s2),Mf=a*(1-e2)/Math.pow(1-e2*s2,1.5);
+  const lat=B-t/(2*Mf*Nf)*y**2+t/(24*Mf*Nf**3)*(5+3*t*t+eta2-9*eta2*t*t)*y**4-t/(720*Mf*Nf**5)*(61+90*t*t+45*t**4)*y**6;
+  const l=y/(Nf*c)-(1+2*t*t+eta2)*y**3/(6*Nf**3*c)+(5+28*t*t+24*t**4+6*eta2+8*eta2*t*t)*y**5/(120*Nf**5*c);
+  return {lat:lat*180/PI,lng:L0+l*180/PI};
+}
+const outOfChina=(lng,lat)=>lng<72.004||lng>137.8347||lat<0.8293||lat>55.8271;
+function wgs84ToGcj02(lng,lat){
+  if(outOfChina(lng,lat))return {lat,lng};
+  const a=6378245.0,ee=0.00669342162296594323;
+  const tLat=(x,y)=>{let r=-100+2*x+3*y+0.2*y*y+0.1*x*y+0.2*Math.sqrt(Math.abs(x));
+    r+=(20*Math.sin(6*x*PI)+20*Math.sin(2*x*PI))*2/3;r+=(20*Math.sin(y*PI)+40*Math.sin(y/3*PI))*2/3;
+    r+=(160*Math.sin(y/12*PI)+320*Math.sin(y*PI/30))*2/3;return r};
+  const tLng=(x,y)=>{let r=300+x+2*y+0.1*x*x+0.1*x*y+0.1*Math.sqrt(Math.abs(x));
+    r+=(20*Math.sin(6*x*PI)+20*Math.sin(2*x*PI))*2/3;r+=(20*Math.sin(x*PI)+40*Math.sin(x/3*PI))*2/3;
+    r+=(150*Math.sin(x/12*PI)+300*Math.sin(x/30*PI))*2/3;return r};
+  let dLat=tLat(lng-105,lat-35),dLng=tLng(lng-105,lat-35);
+  const rad=lat/180*PI;let m=Math.sin(rad);m=1-ee*m*m;const sm=Math.sqrt(m);
+  dLat=dLat*180/((a*(1-ee))/(m*sm)*PI);dLng=dLng*180/(a/sm*Math.cos(rad)*PI);
+  return {lat:lat+dLat,lng:lng+dLng};
+}
+
+/* ================= 读取与解析 ================= */
+async function readText(file){
+  const buf=await file.arrayBuffer();
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}      // 先按 UTF-8，不行再按 GBK（测量软件常见）
+  catch(e){return new TextDecoder('gb18030').decode(buf)}
+}
+function parseText(text){
+  const out=[];let skipped=0;const enz=S.order==='enz';
+  text.split(/\r?\n/).forEach(line=>{
+    const raw=line.trim();if(!raw||raw[0]==='#')return;
+    const f=(/[,;\t，；]/.test(raw)?raw.split(/[,;\t，；]/):raw.split(/[\s\u3000]+/)).map(x=>x.trim());
+    const nums=[],raws=[],names=[];
+    for(let i=f.length-1;i>=0;i--){                          // 从右往左取 3 个数字：Z、第二列、第一列
+      if(f[i]==='')continue;
+      if(nums.length<3&&isNum(f[i])){nums.push(Number(f[i]));raws.push(f[i])}else names.unshift(f[i]);
+    }
+    if(nums.length<3){skipped++;return}
+    const a=nums[2],b=nums[1];
+    out.push({name:names.join(' ')||('P'+(out.length+1)),e:enz?a:b,n:enz?b:a,z:nums[0],ra:raws[2]});
+  });
+  return {out,skipped};
+}
+function checkData(name,out){
+  const w=[],med=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+  if(out.length>1&&out.every((p,i)=>/^\d+$/.test(p.ra)&&Number(p.ra)===Number(out[0].ra)+i))
+    w.push(`${name}：第一列数字是连续整数，很像点号而不是坐标（每行需要 E、N、Z 三个数字，没有高程请补一列 0）`);
+  else{
+    const mE=med(out.map(p=>p.e)),mN=med(out.map(p=>p.n));
+    const far=out.filter(p=>Math.abs(p.e-mE)>1e5||Math.abs(p.n-mN)>1e5).length;
+    if(far)w.push(`${name}：有 ${far} 个点离其他点超过 100 km，请检查数据`);
+    else if(mN>0&&mE>1e5&&mE>5*mN)w.push(`${name}：E 值远大于 N 值，请确认“坐标列顺序”`);
+  }
+  const seen=new Set();let d=0;out.forEach(p=>{if(seen.has(p.name))d++;else seen.add(p.name)});
+  if(d)w.push(`${name}：文件内有 ${d} 个同名点`);
+  return w;
+}
+function addFile(name,text,replaceName){
+  const {out,skipped}=parseText(text);
+  if(!out.length)return {name,n:0,skipped,warns:[]};
+  if(replaceName){const old=files.find(f=>f.name===replaceName);if(old)dropFile(old,true)}
+  let nm=name,k=2;while(files.some(f=>f.name===nm))nm=`${name} (${k++})`;
+  const f={id:++uid,name:nm,vis:true,hue:(uid*137.5)%360,n:0};
+  out.forEach(p=>{p.file=f;pts.push(p)});
+  files.push(f);if(!cur)cur=f;
+  return {file:f,name:nm,n:out.length,skipped,warns:checkData(nm,out)};
+}
+function dropFile(f,silent){
+  const map=new Map(),keep=[];
+  pts.forEach((p,i)=>{if(p.file!==f){map.set(i,keep.length);keep.push(p)}});
+  segs=segs.filter(q=>map.has(q.a)&&map.has(q.b)).map(q=>({a:map.get(q.a),b:map.get(q.b)}));
+  sel=(sel!==null&&map.has(sel))?map.get(sel):null;
+  navIdx=null;pulse=-1;pts=keep;files=files.filter(x=>x!==f);
+  if(cur===f)cur=files[0]||null;
+  if(focus===f)focus=null;
+  if(!silent){rebuild();note='';fit();lists()}
+}
+function rebuild(){
+  if(pts.length){ORG.e=pts.reduce((s,p)=>s+p.e,0)/pts.length;ORG.n=pts.reduce((s,p)=>s+p.n,0)/pts.length}
+  files.forEach(f=>{f.n=0;f.sx=0;f.sy=0});
+  pts.forEach(p=>{p.x=p.e-ORG.e;p.y=ORG.n-p.n;const f=p.file;f.n++;f.sx+=p.x;f.sy+=p.y});   // 绘图用相对坐标，避免大坐标的浮点抖动
+  files.forEach(f=>{f.cx=f.n?f.sx/f.n:0;f.cy=f.n?f.sy/f.n:0});
+  const first=new Map();dupNames=new Set();
+  pts.forEach(p=>{const f0=first.get(p.name);if(f0===undefined)first.set(p.name,p.file);else if(f0!==p.file)dupNames.add(p.name)});
+  countVis();
+}
+const countVis=()=>{visFiles=files.filter(f=>f.vis).length};
+async function addFiles(list){
+  const arr=[...list];if(!arr.length)return;
+  let nf=0,np=0,empty=[],warns=[],skipped=0;
+  for(const f of arr){
+    try{const r=addFile(f.name,await readText(f));
+      if(r.n){nf++;np+=r.n;skipped+=r.skipped;warns.push(...r.warns)}else empty.push(f.name)}
+    catch(e){empty.push(f.name)}
+  }
+  rebuild();focus=null;fit();
+  note=`已添加 ${nf} 个文件，共 ${np} 个点`+(skipped?`，跳过 ${skipped} 行无法识别的内容（可能是表头）`:'')
+      +(empty.length?`。⚠ 未读到有效点位：${empty.slice(0,3).join('、')}${empty.length>3?' 等':''}`:'')
+      +(warns.length?`。⚠ ${warns.slice(0,2).join('；')}${warns.length>2?` 等 ${warns.length} 条提醒`:''}`:'');
+  lists();
+}
+
+/* ================= 视图 ================= */
+function rect(){const r=svg.getBoundingClientRect();return {w:r.width||800,h:r.height||600,l:r.left,t:r.top}}
+function toWorld(cx,cy){const r=rect();return {x:V.cx+(cx-r.l-r.w/2)*V.s,y:V.cy+(cy-r.t-r.h/2)*V.s}}
+function fit(list){
+  list=list||(focus&&focus.vis?pts.filter(p=>p.file===focus):pts.filter(p=>p.file.vis));if(!list.length)list=pts;
+  if(!list.length){draw();return}
+  const R=rect();let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(const p of list){if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}
+  V.cx=(x0+x1)/2;V.cy=(y0+y1)/2;
+  V.s=clampS(Math.max(Math.max(x1-x0,5)*1.45/R.w,Math.max(y1-y0,5)*1.45/R.h));
+  adjusted=false;draw();
+}
+function zoomAt(px,py,f){
+  stopAnim();const w=toWorld(px,py),r=rect(),ns=clampS(V.s*f);
+  V.cx=w.x-(px-r.l-r.w/2)*ns;V.cy=w.y-(py-r.t-r.h/2)*ns;V.s=ns;adjusted=true;schedule();
+}
+const schedule=()=>{if(!raf)raf=requestAnimationFrame(draw)};
+function stopAnim(){if(anim){cancelAnimationFrame(anim);anim=0}}
+function glide(tx,ty,done){
+  stopAnim();const sx=V.cx,sy=V.cy,t0=performance.now();
+  const step=now=>{const k=Math.min(1,(now-t0)/280),e=1-Math.pow(1-k,3);
+    V.cx=sx+(tx-sx)*e;V.cy=sy+(ty-sy)*e;draw();
+    if(k<1)anim=requestAnimationFrame(step);else{anim=0;if(done)done()}};
+  anim=requestAnimationFrame(step);
+}
+function locate(i){
+  const p=pts[i];if(!p)return;
+  if(!p.file.vis){p.file.vis=true;countVis();renderFiles()}
+  adjusted=true;
+  glide(p.x,p.y,()=>{pulse=i;schedule();setTimeout(()=>{if(pulse===i){pulse=-1;schedule()}},950)});
+}
+
+/* ================= 绘制（只画视野内的点；点太多时只画小圆点） ================= */
+function draw(){
+  raf=0;
+  const R=rect(),s=V.s,W=R.w*s,H=R.h*s,x0=V.cx-W/2,y0=V.cy-H/2,x1=x0+W,y1=y0+H;
+  svg.setAttribute('viewBox',`${x0} ${y0} ${W} ${H}`);
+  if(!pts.length){svg.innerHTML='';return}
+  const m=30*s,L=[],vis=[];
+  for(let i=0;i<pts.length;i++){const p=pts[i];
+    if(p.file.vis&&p.x>=x0-m&&p.x<=x1+m&&p.y>=y0-m&&p.y<=y1+m)vis.push(i)}
+  const many=vis.length>600,r=5*s,fs=13*s,bk=new Map();
+
+  segs.forEach(q=>{const a=pts[q.a],b=pts[q.b];
+    if(!a.file.vis||!b.file.vis)return;
+    if(Math.max(a.x,b.x)<x0||Math.min(a.x,b.x)>x1||Math.max(a.y,b.y)<y0||Math.min(a.y,b.y)>y1)return;
+    L.push(`<line class="seg" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${2*s}"/>`);
+    const d=dist(q.a,q.b);
+    if(d/s>70){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      L.push(`<text class="ml" x="${mx}" y="${my-(S.az?8:5)*s}" font-size="${fs*.9}" stroke-width="${fs*.3}">${d.toFixed(3)}</text>`);
+      if(S.az)L.push(`<text class="ml az" x="${mx}" y="${my+10*s}" font-size="${fs*.85}" stroke-width="${fs*.3}">${azimuth(q.a,q.b).toFixed(2)}°</text>`)}
+  });
+  if(sel!==null&&hover){
+    const p=pts[sel],d=Math.hypot(hover.x-p.x,hover.y-p.y);
+    L.push(`<line class="pv" x1="${p.x}" y1="${p.y}" x2="${hover.x}" y2="${hover.y}" stroke-width="${1.5*s}" stroke-dasharray="${6*s} ${4*s}"/>`);
+    L.push(`<text class="ml" x="${hover.x}" y="${hover.y-10*s}" font-size="${fs*.9}" stroke-width="${fs*.3}">${d.toFixed(3)}</text>`);
+  }
+  for(const i of vis){
+    const p=pts[i],on=i===sel,col=on?'':` style="fill:hsl(${p.file.hue} 70% var(--pl))"`;
+    if(many&&!on){bk.set(p.file,(bk.get(p.file)||'')+`M${p.x} ${p.y}h0`);continue}   // 点很多时：每个文件合并成一条路径，速度快很多
+    let dx=p.x-p.file.cx,dy=p.y-p.file.cy,d=Math.hypot(dx,dy);
+    if(d<1e-9){dx=1;dy=-1;d=Math.SQRT2}
+    const ux=dx/d,uy=dy/d;
+    if(on)L.push(`<circle class="ring" cx="${p.x}" cy="${p.y}" r="${r*3}" stroke-width="${2*s}"/>`);
+    if(pulse===i)L.push(`<circle class="pulse" cx="${p.x}" cy="${p.y}" r="${r*2.2}" stroke-width="${2.5*s}"/>`);
+    L.push(`<circle class="dot${on?' on':''}" cx="${p.x}" cy="${p.y}" r="${on?r*1.5:r}" stroke-width="${1.5*s}"${col}/>`);
+    L.push(`<text class="lbl${on?' on':''}" x="${p.x+ux*10*s}" y="${p.y+uy*10*s}" font-size="${fs}" stroke-width="${fs*.3}" text-anchor="${ux>=0?'start':'end'}" dominant-baseline="central">${esc(label(p))}</text>`);
+  }
+  bk.forEach((d,f)=>L.push(`<path d="${d}" style="stroke:hsl(${f.hue} 70% var(--pl))" stroke-width="${5*s}" stroke-linecap="round" fill="none"/>`));
+  svg.innerHTML=L.join('');
+}
+function hit(cx,cy,touch){                                   // 找离点击位置最近的点（不依赖 DOM，重绘不会丢点击）
+  const w=toWorld(cx,cy),rad=(touch?22:12)*V.s;let best=null,bd=rad*rad;
+  for(let i=0;i<pts.length;i++){const p=pts[i];if(!p.file.vis)continue;
+    const dx=p.x-w.x,dy=p.y-w.y,d=dx*dx+dy*dy;if(d<=bd){bd=d;best=i}}
+  return best;
+}
+
+/* ================= 列表与统计 ================= */
+function renderFiles(){
+  const el=$('fileList');
+  el.innerHTML=files.length?files.map(f=>`<div class="file-item${f===cur?' cur':''}" data-f="${f.id}">
+      <input type="checkbox" data-vis ${f.vis?'checked':''} aria-label="显示">
+      <span class="tag" style="background:hsl(${f.hue} 70% 45%)">F${f.id}</span>
+      <span class="fname" data-pick title="${esc(f.name)}">${esc(f.name)}</span>
+      <span class="cnt">${f.n} 点</span>
+      <button class="del" data-del aria-label="删除">×</button></div>`).join(''):'<div class="empty">还没有数据：上传 .dat 文件，或在下方“手动粘贴坐标”添加</div>';
+}
+function renderPoints(){
+  const el=$('pointList');
+  $('ptTitle').textContent=cur?`点位 · ${cur.name}`:'点位';
+  if(!cur){$('ptCount').textContent='';el.innerHTML='<div class="empty">暂无数据</div>';return}
+  const q=$('ptFilter').value.trim().toLowerCase(),rows=[];let total=0;
+  for(let i=0;i<pts.length;i++){const p=pts[i];if(p.file!==cur)continue;
+    if(q&&!p.name.toLowerCase().includes(q))continue;
+    total++;if(rows.length<300)rows.push(`<div class="pt-item" data-i="${i}" title="高程 ${p.z.toFixed(3)}"><span class="name">${esc(p.name)}</span><span class="coords">${p.e.toFixed(3)}, ${p.n.toFixed(3)}</span><button class="nav-btn" data-nav aria-label="导航">🧭</button></div>`)}
+  $('ptCount').textContent=`(${total})`;
+  el.innerHTML=rows.join('')+(total>rows.length?`<div class="empty">仅显示前 ${rows.length} 个，请用上面的搜索缩小范围</div>`:'')||'<div class="empty">没有匹配的点</div>';
+}
+function renderSegs(){
+  const el=$('segList');
+  el.innerHTML=segs.length?segs.slice(0,500).map((q,si)=>{
+    const a=pts[q.a],b=pts[q.b],d=dist(q.a,q.b),dz=b.z-a.z;
+    return `<div class="seg-item" title="斜距 ${Math.hypot(d,dz).toFixed(3)} m · 高差 ${dz.toFixed(3)} m · 方位角 ${dms(azimuth(q.a,q.b))}">
+      <span class="nm"><span>${esc(a.name)} — ${esc(b.name)}</span><small>${esc(a.file.name)} · 方位角 ${azimuth(q.a,q.b).toFixed(2)}° · 高差 ${dz.toFixed(3)} m</small></span>
+      <span class="len">${d.toFixed(3)} m</span><button data-si="${si}" aria-label="删除">×</button></div>`}).join('')
+    +(segs.length>500?`<div class="empty">仅显示前 500 条，其余仍参与统计</div>`:''):'<div class="empty">在图上依次点击两个点创建连线</div>';
+  let h='';const pf=perFile();
+  pf.forEach(o=>{h+=`<div><span class="tag" style="background:hsl(${o.f.hue} 70% 45%)">F${o.f.id}</span> ${esc(o.f.name)}：${o.n} 条，总长 <b>${o.len.toFixed(3)} m</b>`
+    +o.ar.map((a,i)=>`<br>　闭合图形${o.ar.length>1?i+1:''}（${a.n} 点）面积 <b>${a.area.toFixed(2)} m²</b>`).join('')+`</div>`});
+  if(pf.length>1)h+=`<div>全部合计：${segs.length} 条，总长 <b>${pf.reduce((t,o)=>t+o.len,0).toFixed(3)} m</b></div>`;
+  $('summary').innerHTML=h;
+}
+function status(){
+  const bar=$('statusBar'),t=$('statusText');
+  if(!pts.length)t.textContent=note||'请上传 .dat 文件，或在“手动粘贴坐标”里输入坐标';
+  else if(sel!==null)t.textContent=`已选中 ${pts[sel].name} · 再点另一个点连线`;
+  else t.textContent=note||'点击两个点连线 · 点位旁的 🧭 可导航';
+  $('statusNav').hidden=$('statusCancel').hidden=sel===null;
+  bar.classList.toggle('active',sel!==null);
+}
+function lists(){renderFiles();renderPoints();renderSegs();status()}
+function refresh(){draw();lists()}
+function resultText(){
+  const out=[];
+  perFile().forEach(o=>{
+    out.push(`【${o.f.name}】`);
+    o.items.forEach(q=>out.push(`${pts[q.a].name} — ${pts[q.b].name}: ${dist(q.a,q.b).toFixed(3)} m, 方位角 ${azimuth(q.a,q.b).toFixed(2)}°（${dms(azimuth(q.a,q.b))}）, 高差 ${(pts[q.b].z-pts[q.a].z).toFixed(3)} m`));
+    out.push(`总长度: ${o.len.toFixed(3)} m`);
+    o.ar.forEach((a,i)=>out.push(`闭合图形${o.ar.length>1?i+1:''}（${a.n} 点）面积: ${a.area.toFixed(2)} m²`));
+    out.push('');
+  });
+  return out.join('\n').trim();
+}
+
+/* ================= 导航 ================= */
+function showNav(i){
+  const p=pts[i];if(!p)return;navIdx=i;
+  const w=gaussInverse(p.e,p.n,Number(S.cm)||111,S.ell),gc=wgs84ToGcj02(w.lng,w.lat);
+  $('navName').textContent=`${p.name}（${p.file.name}）`;
+  $('navWgs').textContent=`${w.lat.toFixed(6)}, ${w.lng.toFixed(6)}`;
+  $('navGcj').textContent=`${gc.lat.toFixed(6)}, ${gc.lng.toFixed(6)}`;
+  $('navApple').href=`https://maps.apple.com/?daddr=${gc.lat.toFixed(6)},${gc.lng.toFixed(6)}&dirflg=d`;
+  $('navAmap').href=`https://uri.amap.com/navigation?to=${gc.lng.toFixed(6)},${gc.lat.toFixed(6)},${encodeURIComponent(p.name)}&src=pointtool&coordinate=gaode&callnative=1`;
+  const bad=!isFinite(w.lat)||!isFinite(w.lng)||outOfChina(w.lng,w.lat)||w.lat<18||w.lat>54.5;
+  $('navWarn').hidden=!bad;
+  if(bad)$('navWarn').textContent='⚠ 换算结果不在中国范围：请检查“坐标系设置”，以及数据是否为 E、N、Z 顺序';
+  $('navApple').hidden=$('navAmap').hidden=bad;
+  $('navCard').hidden=false;
+}
+$('navClose').onclick=()=>{$('navCard').hidden=true;navIdx=null};
+$('navCopy').onclick=()=>{
+  const t=`${$('navName').textContent}\nWGS84: ${$('navWgs').textContent}\nGCJ-02: ${$('navGcj').textContent}`;
+  copyText(t,$('navCopy'),'复制坐标');
+};
+function copyText(text,btn,label){
+  const fb=()=>prompt('复制以下内容：',text);
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(text).then(()=>{if(btn){btn.textContent='已复制 ✓';setTimeout(()=>btn.textContent=label,1500)}}).catch(fb);
+  else fb();
+}
+
+/* ================= 图上交互 ================= */
+function clickPoint(i){
+  note='';
+  if(sel===null)sel=i;
+  else if(sel===i){sel=null;hover=null}
+  else{
+    if(!segs.some(q=>(q.a===sel&&q.b===i)||(q.a===i&&q.b===sel)))segs.push({a:sel,b:i});
+    sel=i;
+  }
+  refresh();
+}
+function cancelSel(){sel=null;hover=null;note='';refresh()}
+svg.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  stopAnim();svg.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1)g={x:e.clientX,y:e.clientY,cx:V.cx,cy:V.cy,moved:false,idx:hit(e.clientX,e.clientY,e.pointerType!=='mouse')};
+  else if(ptrs.size===2){
+    const [a,b]=[...ptrs.values()];
+    pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:V.s,w:toWorld((a.x+b.x)/2,(a.y+b.y)/2)};g=null;
+  }
+});
+svg.addEventListener('pointermove',e=>{
+  if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2&&pinch){
+    const [a,b]=[...ptrs.values()],r=rect(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    V.s=clampS(pinch.s*pinch.d/(Math.hypot(a.x-b.x,a.y-b.y)||1));
+    V.cx=pinch.w.x-(mx-r.l-r.w/2)*V.s;V.cy=pinch.w.y-(my-r.t-r.h/2)*V.s;adjusted=true;schedule();return;
+  }
+  if(g&&ptrs.size===1){
+    if(!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>4)g.moved=true;
+    if(g.moved){V.cx=g.cx-(e.clientX-g.x)*V.s;V.cy=g.cy-(e.clientY-g.y)*V.s;adjusted=true;schedule()}
+  }
+  if(e.pointerType==='mouse'&&sel!==null&&!(g&&g.moved)){hover=toWorld(e.clientX,e.clientY);schedule()}
+});
+function endPtr(e){
+  const one=ptrs.size===1;ptrs.delete(e.pointerId);
+  if(e.type==='pointerup'&&g&&one&&!g.moved){
+    if(g.idx!==null)clickPoint(g.idx);else if(sel!==null)cancelSel();
+  }
+  g=null;pinch=null;
+}
+svg.addEventListener('pointerup',endPtr);
+svg.addEventListener('pointercancel',endPtr);
+svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&hover){hover=null;schedule()}});
+svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*(e.deltaMode===1?0.05:0.0015)))},{passive:false});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('navCard').hidden){$('navClose').onclick()}else cancelSel()}});
+new ResizeObserver(()=>{if(pts.length&&!adjusted){clearTimeout(rz);rz=setTimeout(()=>fit(),150)}else schedule()}).observe(svg);
+
+/* ================= 面板操作 ================= */
+$('fileList').addEventListener('click',e=>{
+  const row=e.target.closest('.file-item');if(!row)return;
+  const f=files.find(x=>x.id===Number(row.dataset.f));if(!f)return;
+  if(e.target.closest('[data-del]')){dropFile(f);return}
+  if(e.target.closest('[data-vis]')){f.vis=e.target.checked;countVis();draw();renderPoints();return}   // 勾选显示/隐藏
+  cur=f;if(!f.vis){f.vis=true;countVis()}
+  focus=f;fit();lists();
+});
+$('pointList').addEventListener('click',e=>{
+  const row=e.target.closest('.pt-item');if(!row)return;
+  const i=Number(row.dataset.i);
+  if(e.target.closest('[data-nav]'))showNav(i);else locate(i);
+});
+$('segList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-si]');if(!b)return;
+  segs.splice(Number(b.dataset.si),1);refresh();
+});
+$('ptFilter').addEventListener('input',renderPoints);
+$('showAllBtn').onclick=()=>{files.forEach(f=>f.vis=true);countVis();focus=null;fit();lists()};
+$('onlyCurBtn').onclick=()=>{if(!cur)return;files.forEach(f=>f.vis=(f===cur));countVis();focus=cur;fit();lists()};
+$('clearAllBtn').onclick=()=>{
+  if(!files.length)return;if(!confirm('清空所有已加载的文件和连线？'))return;
+  files=[];pts=[];segs=[];sel=null;hover=null;cur=null;focus=null;navIdx=null;pulse=-1;note='';
+  $('navCard').hidden=true;rebuild();draw();lists();
+};
+$('clearSegBtn').onclick=()=>{segs=[];sel=null;hover=null;note='';refresh()};
+$('fitBtn').onclick=()=>{focus=null;fit()};
+$('statusNav').onclick=()=>{if(sel!==null)showNav(sel)};
+$('statusCancel').onclick=cancelSel;
+$('panelToggle').onclick=()=>{
+  const c=$('app').classList.toggle('collapsed');
+  $('panelToggle').textContent=c?'展开面板':'收起面板';
+};
+
+/* 上传与手动粘贴 */
+const drop=$('drop'),fin=$('fileInput');
+drop.onclick=()=>fin.click();
+fin.onchange=()=>{addFiles(fin.files);fin.value=''};
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{e.preventDefault();if(e.target!==drop&&!drop.contains(e.target))addFiles(e.dataTransfer.files)});
+$('sampleBtn').onclick=()=>{$('dataInput').value=SAMPLE};
+$('pasteBtn').onclick=()=>{
+  const {out}=parseText($('dataInput').value);
+  if(!out.length){alert('没有解析到有效坐标：每行至少要有 3 个数字（坐标 + 高程）');return}
+  const r=addFile('手动输入',$('dataInput').value,'手动输入');
+  cur=r.file;focus=r.file;rebuild();fit();
+  note=`已添加“手动输入” ${r.n} 个点`+(r.skipped?`，跳过 ${r.skipped} 行`:'')+(r.warns.length?`。⚠ ${r.warns[0]}`:'');
+  lists();
+};
+
+/* 自动闭合：按“同一文件 + 名称前缀 + 结尾编号”分组，每组至少 3 个点；已有连线保留 */
+$('autoBtn').onclick=()=>{
+  if(!pts.length){alert('请先加载数据');return}
+  const groups=new Map();
+  pts.forEach((p,i)=>{
+    if(!p.file.vis)return;
+    const m=p.name.match(/^(.*?)(\d+)\s*$/),key=p.file.id+'|'+(m?m[1]:p.name);
+    if(!groups.has(key))groups.set(key,[]);groups.get(key).push({i,idx:m?Number(m[2]):0});
+  });
+  let closed=0;
+  groups.forEach(arr=>{
+    if(arr.length<3)return;arr.sort((a,b)=>a.idx-b.idx);
+    arr.forEach((it,k)=>{const a=it.i,b=arr[(k+1)%arr.length].i;
+      if(!segs.some(q=>(q.a===a&&q.b===b)||(q.a===b&&q.b===a)))segs.push({a,b})});
+    closed++;
+  });
+  if(!closed){alert('未找到可自动闭合的编号组（同一文件内名称前缀相同、结尾带编号，每组至少 3 个点）');return}
+  sel=null;hover=null;note=`已自动闭合 ${closed} 组多边形（已有连线保留）`;refresh();
+};
+$('copyBtn').onclick=()=>{if(!segs.length){alert('还没有连线');return}copyText(resultText(),$('copyBtn'),'复制结果')};
+
+/* 设置 */
+$('order').value=S.order;$('ell').value=S.ell;$('cm').value=S.cm;$('showAz').checked=!!S.az;
+$('order').onchange=()=>{S.order=$('order').value;saveS()};
+$('ell').onchange=()=>{S.ell=$('ell').value;saveS();if(navIdx!==null)showNav(navIdx)};
+$('cm').onchange=()=>{S.cm=Number($('cm').value)||111;saveS();if(navIdx!==null)showNav(navIdx)};
+$('showAz').onchange=()=>{S.az=$('showAz').checked;saveS();draw()};
+
+lists();draw();
+</script>
+</body>
+</html>
